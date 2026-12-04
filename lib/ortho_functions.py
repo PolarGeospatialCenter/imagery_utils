@@ -1428,7 +1428,7 @@ def calc_stats(args, info):
 
 
 def get_image_geometry_info(src_image, spatial_ref, args, return_type='extent_geom'):
-    return_type_choices = ['extent_geom', 'epsg_code']
+    return_type_choices = ['extent_geom', 'epsg_code', 'extent_geom_and_res']
     if return_type not in return_type_choices:
         raise utils.InvalidArgumentError(
             "`return_type` must be one of {} but was '{}'".format(
@@ -1445,6 +1445,11 @@ def get_image_geometry_info(src_image, spatial_ref, args, return_type='extent_ge
     except RuntimeError as e:
         logger.error(f"Cannot open dataset: {e}")
         return None
+
+    gt = ds.GetGeoTransform()
+    res_x = gt[1]
+    res_y = abs(gt[5])
+    gt = None
 
     ####  Get extent from GCPs
     num_gcps = ds.GetGCPCount()
@@ -1546,6 +1551,9 @@ def get_image_geometry_info(src_image, spatial_ref, args, return_type='extent_ge
     if not g_srs.IsSame(t_srs):
         extent_geom.Transform(gt_ct)
     # logger.info("Projected extent: %s", str(extent_geom))
+
+    if return_type == 'extent_geom_and_res':
+        return extent_geom, res_x, res_y
 
     return extent_geom
 

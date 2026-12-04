@@ -82,12 +82,26 @@ class ImagePair(object):
                     raise RuntimeError("Corresponding panchromatic image not found: {}".format(self.mul_srcfp))
 
             ## get extent info for both images and calc intersect
-            mul_extent = self._get_image_info(self.mul_srcfp, spatial_ref, args)
-            pan_extent = self._get_image_info(self.pan_srcfp, spatial_ref, args)
+            mul_extent, mul_res_x, mul_res_y = self._get_image_info(self.mul_srcfp, spatial_ref, args)
+            pan_extent, pan_res_x, pan_res_y = self._get_image_info(self.pan_srcfp, spatial_ref, args)
             unsnapped_intersect_geom = mul_extent.Intersection(pan_extent)
+
+            ##TODO: fix args input - need to handle None resolution case
+            if args.resolution is None:
+                # get resolution from pan image
+                snap_res_x = pan_res_x
+                snap_res_y = pan_res_y
+            elif len(args.resolution) == 1:
+                snap_res_x = args.resolution[0]
+                snap_res_y = args.resolution[0]
+            elif len(args.resolution) == 2:
+                snap_res_x = args.resolution[0]
+                snap_res_y = args.resolution[1]
+            else:
+                logger.error("Invalid resolution argument")
             # rebuild intersection geometry to avoid extent error.
             # give resolution, intersection, scale factor between pan/mul. Outputs extent with even pixel count
-            self.intersection_geom = snap_geom_to_factor(unsnapped_intersect_geom, args.resolution[0], 4)
+            self.intersection_geom = snap_geom_to_factor(unsnapped_intersect_geom, snap_res_x, snap_res_y, 4)
 
             # logger.info("-----------extent calculations------------")
             # logger.info("mul extent: {}".format(mul_extent))
@@ -133,7 +147,7 @@ class ImagePair(object):
             src_image = os.path.join(self.srcdir, src_image_name)
 
         return ortho_functions.get_image_geometry_info(src_image, spatial_ref, args,
-                                                       return_type='extent_geom')
+                                                       return_type='extent_geom_and_res')
 
     def _check_datetime_dif(self):
         # parse date from pan_srcfn (a copy of mul_srcfp with 'M' replaced with 'P')
@@ -618,7 +632,7 @@ def main():
         logger.info("No images found to process")
 
 
-def snap_geom_to_factor(intersect_geom: ogr.Geometry, pan_res: float, factor: int = 4) -> ogr.Geometry:
+def snap_geom_to_factor(intersect_geom: ogr.Geometry, pan_res_x: float, pan_res_y: float, factor: int = 4) -> ogr.Geometry:
     """
     Shrinks an OGR intersection polygon from its upper-left corner so its
     width and height in Panchromatic pixels divide evenly by `factor` -- 4 for multispectral.
@@ -640,18 +654,18 @@ def snap_geom_to_factor(intersect_geom: ogr.Geometry, pan_res: float, factor: in
 
     # 1. Calculate current width and height in PAN pixels
     # Use round() first to avoid floating-point drift (e.g., 10624.9999999 -> 10625)
-    raw_cols = round((xmax - xmin) / pan_res)
-    raw_rows = round((ymax - ymin) / pan_res)
+    raw_cols = round((xmax - xmin) / pan_res_x)
+    raw_rows = round((ymax - ymin) / pan_res_y)
 
     # 2. Floor to the largest dimensions evenly divisible by `factor`
     aligned_cols = (raw_cols // factor) * factor
     aligned_rows = (raw_rows // factor) * factor
 
     # 3. Recompute new lower-right bounds anchored from upper-left (xmin, ymax)
-    new_xmax = xmin + aligned_cols * pan_res
-    new_ymin = ymax - aligned_rows * pan_res
+    new_xmax = xmin + aligned_cols * pan_res_x
+    new_ymin = ymax - aligned_rows * pan_res_y
 
-    tol = pan_res * 1e-6
+    tol = pan_res_x * 1e-6
 
     # 4. Rebuild the ring in exact input vertex order as Polygon Z
     dst_ring = ogr.Geometry(ogr.wkbLinearRing)
