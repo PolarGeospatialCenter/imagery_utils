@@ -12,8 +12,9 @@ import re
 import shutil
 import sys
 import datetime
+import math
 
-from osgeo import gdal
+from osgeo import gdal, ogr
 
 from lib import ortho_functions, taskhandler, utils
 from lib.taskhandler import argval2str
@@ -81,15 +82,35 @@ class ImagePair(object):
                     raise RuntimeError("Corresponding panchromatic image not found: {}".format(self.mul_srcfp))
 
             ## get extent info for both images and calc intersect
-            mul_extent = self._get_image_info(self.mul_srcfp, spatial_ref, args)
-            pan_extent = self._get_image_info(self.pan_srcfp, spatial_ref, args)
-            self.intersection_geom = mul_extent.Intersection(pan_extent)
-            # print(mul_extent)
-            # print(mul_extent.Contains(pan_extent))
-            # print(pan_extent)
-            # print(pan_extent.Contains(mul_extent))
-            # print(self.intersection_geom)
-                
+            mul_extent, mul_res_x, mul_res_y = self._get_image_info(self.mul_srcfp, spatial_ref, args)
+            pan_extent, pan_res_x, pan_res_y = self._get_image_info(self.pan_srcfp, spatial_ref, args)
+            unsnapped_intersect_geom = mul_extent.Intersection(pan_extent)
+
+            # Set resolution for extent intersection
+            if args.resolution is None:
+                # get resolution from pan image
+                snap_res_x = pan_res_x
+                snap_res_y = pan_res_y
+            elif len(args.resolution) == 1:
+                snap_res_x = args.resolution[0]
+                snap_res_y = args.resolution[0]
+            elif len(args.resolution) == 2:
+                snap_res_x = args.resolution[0]
+                snap_res_y = args.resolution[1]
+            else:
+                logger.error("Invalid resolution argument")
+            # rebuild intersection geometry to avoid extent error.
+            # give resolution, intersection, scale factor between pan/mul. Outputs extent with even pixel count
+            self.intersection_geom = snap_geom_to_factor(unsnapped_intersect_geom, snap_res_x, snap_res_y, 4)
+
+            # logger.info("-----------extent calculations------------")
+            # logger.info("mul extent: {}".format(mul_extent))
+            # logger.info("mul_extent.Contains(pan_extent): {}".format(mul_extent.Contains(pan_extent)))
+            # logger.info("pan_extent: {}".format(pan_extent))
+            # logger.info("pan_extent.Contains(mul_extent): {}".format(pan_extent.Contains(mul_extent)))
+            # logger.info("unsnapped_intersect_geom: {}".format(unsnapped_intersect_geom))
+            # logger.info("self.intersection_geom  : {}".format(self.intersection_geom))
+
         else:
             raise RuntimeError("Image does not match multispectral name pattern: {}".format(self.mul_srcfn))
                 
@@ -126,7 +147,7 @@ class ImagePair(object):
             src_image = os.path.join(self.srcdir, src_image_name)
 
         return ortho_functions.get_image_geometry_info(src_image, spatial_ref, args,
-                                                       return_type='extent_geom')
+                                                       return_type='extent_geom_and_res')
 
     def _check_datetime_dif(self):
         # parse date from pan_srcfn (a copy of mul_srcfp with 'M' replaced with 'P')
@@ -611,6 +632,56 @@ def main():
         logger.info("No images found to process")
 
 
+def snap_geom_to_factor(intersect_geom: ogr.Geometry, pan_res_x: float, pan_res_y: float, factor: int = 4) -> ogr.Geometry:
+    """
+    Shrinks an OGR intersection polygon from its upper-left corner so its
+    width and height in Panchromatic pixels divide evenly by `factor` -- 4 for multispectral.
+    Solves GDAL error for pansharpening extent mismatch between pan/mul inputs
+    """
+    src_ring = intersect_geom.GetGeometryRef(0)
+    num_pts = src_ring.GetPointCount()
+
+    # Extract (x, y) coordinates directly from the corner vertices
+    # (exclude the duplicate closing vertex if present)
+    coords = [src_ring.GetPoint(i)[:2] for i in range(num_pts)]
+    unique_corners = coords[:-1] if len(coords) > 1 and coords[0] == coords[-1] else coords
+
+    xs = [pt[0] for pt in unique_corners]
+    ys = [pt[1] for pt in unique_corners]
+
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+
+    # 1. Calculate current width and height in PAN pixels
+    # Use round() first to avoid floating-point drift (e.g., 10624.9999999 -> 10625)
+    raw_cols = round((xmax - xmin) / pan_res_x)
+    raw_rows = round((ymax - ymin) / pan_res_y)
+
+    # 2. Floor to the largest dimensions evenly divisible by `factor`
+    aligned_cols = (raw_cols // factor) * factor
+    aligned_rows = (raw_rows // factor) * factor
+
+    # 3. Recompute new lower-right bounds anchored from upper-left (xmin, ymax)
+    new_xmax = xmin + aligned_cols * pan_res_x
+    new_ymin = ymax - aligned_rows * pan_res_y
+
+    tol = pan_res_x * 1e-6
+
+    # 4. Rebuild the ring in exact input vertex order as Polygon Z
+    dst_ring = ogr.Geometry(ogr.wkbLinearRing)
+    for x, y in coords:
+        snapped_x = new_xmax if math.isclose(x, xmax, abs_tol=tol) else x
+        snapped_y = new_ymin if math.isclose(y, ymin, abs_tol=tol) else y
+        dst_ring.AddPoint(snapped_x, snapped_y, 0)
+
+    snapped_geom = ogr.Geometry(ogr.wkbPolygon25D)
+    snapped_geom.AddGeometry(dst_ring)
+
+    if intersect_geom.GetSpatialReference() is not None:
+        snapped_geom.AssignSpatialReference(intersect_geom.GetSpatialReference())
+
+    return snapped_geom
+
 def exec_pansharpen(image_pair, pansh_dstfp, args, orig_res):
     dstdir = os.path.dirname(pansh_dstfp)
 
@@ -782,11 +853,12 @@ def exec_pansharpen(image_pair, pansh_dstfp, args, orig_res):
         return 1
 
     #### Edit nodata and build overviews
-    if (not args.no_pyramids) and os.path.isfile(pansh_local_dstfp):
+    if os.path.isfile(pansh_local_dstfp):
         cmd = '{}gdal_edit{} -a_nodata {} "{}"'.format(conda_prefix, py_ext, nd, pansh_local_dstfp)
         taskhandler.exec_cmd(cmd)
-        cmd = 'gdaladdo -r {} "{}" 2 4 8 16'.format(args.pyramid_type, pansh_local_dstfp)
-        taskhandler.exec_cmd(cmd)
+        if (not args.no_pyramids):
+            cmd = 'gdaladdo -r {} "{}" 2 4 8 16'.format(args.pyramid_type, pansh_local_dstfp)
+            taskhandler.exec_cmd(cmd)
        
     ## Copy warped multispectral xml to pansharpened output
     shutil.copy2(mul_xmlfp, pansh_xmlfp)
