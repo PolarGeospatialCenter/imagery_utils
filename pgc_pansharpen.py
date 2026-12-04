@@ -86,7 +86,7 @@ class ImagePair(object):
             pan_extent, pan_res_x, pan_res_y = self._get_image_info(self.pan_srcfp, spatial_ref, args)
             unsnapped_intersect_geom = mul_extent.Intersection(pan_extent)
 
-            ##TODO: fix args input - need to handle None resolution case
+            # Set resolution for extent intersection
             if args.resolution is None:
                 # get resolution from pan image
                 snap_res_x = pan_res_x
