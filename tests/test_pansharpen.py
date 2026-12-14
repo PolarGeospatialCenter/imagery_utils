@@ -224,6 +224,7 @@ class MosaicArgs(object):
         self.extent = None
         self.tilesize = None
         self.max_cc = 0.5
+        self.min_sunel = 7.0
         self.force_pan_to_multi = False
         self.include_all_ms = False
         self.median_remove = False

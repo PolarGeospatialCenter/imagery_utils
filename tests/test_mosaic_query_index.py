@@ -72,7 +72,7 @@ class TestMosaicQuery:
     def test_coverage_mosaic_query(self):
         # default panchromatic query
         queryname = 'test_query_layers_3'
-        args = f'--ttile {self.ttile} --build-shp --mosaic-layers 3 '
+        args = f'--ttile {self.ttile} --min-sunel 2 --build-shp --mosaic-layers 3 '
         cmd = 'python {} {} {} {} {} {}'.format(
             self.scriptpath,
             self.index,
