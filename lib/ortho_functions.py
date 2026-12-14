@@ -742,26 +742,21 @@ class ImageInfo:
                                 resy)
 
                     #### Set RGB bands
-                    if args.rgb is True:
-                        if self.bands == 1:
+                    if args.rgb or args.bgrn:
+                        if self.image_type == ImageType.PAN:
                             pass
-                        elif self.bands in (3, 4):
-                            self.rgb_bands = "-b 3 -b 2 -b 1 "
-                        elif self.bands in (6, 8):
-                            self.rgb_bands = "-b 5 -b 3 -b 2 "
+                        elif self.image_type in VISIBLE_IMAGE_TYPES: # MULTI or PANSH
+                            try:
+                                b,g,r,n = utils.get_bgrn_bands(self.sat, self.bands)
+                            except RuntimeError as e:
+                                logger.error(e)
+                                rc = 1
+                            if args.rgb:
+                                self.rgb_bands = f"-b {r} -b {g} -b {b} "
+                            elif args.bgrn:
+                                self.rgb_bands = f"-b {b} -b {g} -b {r} -b {n} "
                         else:
-                            logger.error("Cannot get rgb bands from a %i band image", self.bands)
-                            rc = 1
-
-                    if args.bgrn is True:
-                        if self.bands == 1:
-                            pass
-                        elif self.bands == 4:
-                            pass
-                        elif self.bands == 8:
-                            self.rgb_bands = "-b 2 -b 3 -b 5 -b 7 "
-                        else:
-                            logger.error("Cannot get bgrn bands from a %i band image", self.bands)
+                            logger.error(f"Cannot get bgrn bands from a {self.image_type.name} image")
                             rc = 1
 
                     if self.stretch == 'au':
