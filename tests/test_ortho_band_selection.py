@@ -13,6 +13,7 @@ from lib.utils import ImageType
     ("IK01", 4, "-b 3 -b 2 -b 1 ", "-b 1 -b 2 -b 3 -b 4 "),
     ("GE01", 4, "-b 3 -b 2 -b 1 ", "-b 1 -b 2 -b 3 -b 4 "),
     ("WV02", 8, "-b 5 -b 3 -b 2 ", "-b 2 -b 3 -b 5 -b 7 "),
+    ("WV02", 4, "-b 3 -b 2 -b 1 ", "-b 1 -b 2 -b 3 -b 4 "),
     ("WV03", 8, "-b 5 -b 3 -b 2 ", "-b 2 -b 3 -b 5 -b 7 "),
     *[(sat, 8, "-b 5 -b 3 -b 2 ", "-b 2 -b 3 -b 5 -b 8 ")
       for sat in ("LG01", "LG02", "LG03", "LG04", "LG05", "LG06")],
