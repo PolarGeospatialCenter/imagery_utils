@@ -1,9 +1,10 @@
 """Runs pgc_ortho with a variety of images and input parameters to achieve test coverage."""
 import shutil
-import sys
-import unittest, os, subprocess
+import os
+import subprocess
 import platform
-from unittest import skipIf
+
+import pytest
 
 from osgeo import gdal, gdalconst
 
@@ -14,9 +15,10 @@ __app_dir__ = os.path.dirname(__test_dir__)
 testdata_dir = os.path.join(__test_dir__, 'testdata')
 
 
-class TestOrthoFunc(unittest.TestCase):
+class TestOrthoFunc:
 
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.srcdir = os.path.join(os.path.join(testdata_dir, 'ortho'))
         self.scriptpath = os.path.join(__app_dir__, "pgc_ortho.py")
         self.dstdir = os.path.join(__test_dir__, 'tmp_output')
@@ -45,6 +47,9 @@ class TestOrthoFunc(unittest.TestCase):
         with open(self.good_config, "w") as f:
             f.write(f"[default]\ngpkg_path = {self.good_config_gpkg}")
 
+        yield
+        shutil.rmtree(self.dstdir)
+
     def check_output_image(self, fn, test_args, succeeded, suffix, ext, msg=None):
 
         print(fn)
@@ -58,12 +63,12 @@ class TestOrthoFunc(unittest.TestCase):
         print(se)
         output_file = os.path.join(self.dstdir, f"{os.path.splitext(fn)[0]}_{suffix}.{ext}")
         print(output_file)
-        self.assertTrue(os.path.exists(output_file) == succeeded)
+        assert os.path.exists(output_file) == succeeded
         if "COG" in cmd:
             with gdal.Open(output_file, gdalconst.GA_ReadOnly) as ds:
-                self.assertIn("LAYOUT=COG", ds.GetMetadata_List("IMAGE_STRUCTURE"))
+                assert "LAYOUT=COG" in ds.GetMetadata_List("IMAGE_STRUCTURE")
         if msg:
-            self.assertTrue(msg in so.decode("utf-8"))
+            assert msg in so.decode("utf-8")
 
     def test_image_types(self):
         
@@ -101,7 +106,7 @@ class TestOrthoFunc(unittest.TestCase):
             se, so = p.communicate()
             print(so)
             print(se)
-            self.assertTrue(os.path.isfile(dstfp) == result)
+            assert os.path.isfile(dstfp) == result
 
     def test_input_parameters_1(self):
         # (file name, arg string, should succeed, output extension)
@@ -311,22 +316,3 @@ class TestOrthoFunc(unittest.TestCase):
             "tif",
         )
         self.check_output_image(fn, test_args, succeeded, suffix, ext, msg="JPEG compression is incompatible with more than 4 output bands")
-
-    def tearDown(self):
-        shutil.rmtree(self.dstdir)
-        # pass
-
-
-if __name__ == "__main__":
-        
-    test_cases = [
-        TestOrthoFunc
-    ]
-    
-    suites = []
-    for test_case in test_cases:
-        suite = unittest.TestLoader().loadTestsFromTestCase(test_case)
-        suites.append(suite)
-    
-    alltests = unittest.TestSuite(suites)
-    unittest.TextTestRunner(verbosity=2).run(alltests)
