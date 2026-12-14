@@ -759,6 +759,12 @@ class ImageInfo:
                             logger.error(f"Cannot get bgrn bands from a {self.image_type.name} image")
                             rc = 1
 
+
+                    # Check if jpeg compression will work (band <=4)
+                    if args.gtiff_compression in ('jpeg95','jpeg75') and self.bands > 4 and not self.rgb_bands:
+                        logger.error("JPEG compression is incompatible with more than 4 output bands")
+                        rc = 1
+
                     if self.stretch == 'au':
                         # SWIR AND CAVIS should use the rf stretch
                         if self.vendor == Vendor.DG and self.image_type in [ImageType.SWIR, ImageType.CAVIS]:

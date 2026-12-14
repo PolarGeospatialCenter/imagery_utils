@@ -45,7 +45,7 @@ class TestOrthoFunc(unittest.TestCase):
         with open(self.good_config, "w") as f:
             f.write(f"[default]\ngpkg_path = {self.good_config_gpkg}")
 
-    def check_output_image(self, fn, test_args, succeeded, suffix, ext):
+    def check_output_image(self, fn, test_args, succeeded, suffix, ext, msg=None):
 
         print(fn)
         cmd = f'python "{self.scriptpath}" {test_args} {self.srcdir}/{fn} {self.dstdir}'
@@ -62,6 +62,8 @@ class TestOrthoFunc(unittest.TestCase):
         if "COG" in cmd:
             with gdal.Open(output_file, gdalconst.GA_ReadOnly) as ds:
                 self.assertIn("LAYOUT=COG", ds.GetMetadata_List("IMAGE_STRUCTURE"))
+        if msg:
+            self.assertTrue(msg in so.decode("utf-8"))
 
     def test_image_types(self):
         
@@ -134,14 +136,13 @@ class TestOrthoFunc(unittest.TestCase):
         self.check_output_image(fn, test_args, succeeded, suffix, ext)
 
     def test_input_parameters_3(self):
-        # ns, rgb, and Byte with CAVIS image
+        # ns and Byte with CAVIS image
         # epsg: auto
         # stretch: ns
         # outtype: Byte
-        # gtiff compression: jpeg95
         fn, test_args, succeeded, suffix, ext = (
             "WV03_20190114103353_104C0100462B2500_19JAN14103353-C1BA-502817502010_01_P001.ntf",
-            "-r 10 --epsg auto --stretch ns --rgb --format GTiff --outtype Byte --gtiff-compression jpeg95",
+            "-r 10 --epsg auto --stretch ns --format GTiff --outtype Byte",
             True,
             "u08ns3031",
             "tif",
@@ -149,17 +150,17 @@ class TestOrthoFunc(unittest.TestCase):
         self.check_output_image(fn, test_args, succeeded, suffix, ext)
 
     def test_input_parameters_4(self):
-        # --rgb with SWIR image
+        # --rgb with SWIR image fails
         # epsg: 3413
         # stretch: auto
         fn, test_args, succeeded, suffix, ext = (
             "WV03_20150712212305_104A01000E7C1F00_15JUL12212305-A1BS-500802261010_01_P001.ntf",
             "-r 10 --epsg 3413 --stretch au --rgb --format GTiff --outtype Byte --gtiff-compression jpeg95",
-            True,
+            False,
             "u08rf3413",
             "tif",
         )
-        self.check_output_image(fn, test_args, succeeded, suffix, ext)
+        self.check_output_image(fn, test_args, succeeded, suffix, ext, msg="Cannot get bgrn bands from a")
 
     def test_input_parameters_5(self):
         # epsg: 3413
@@ -202,7 +203,7 @@ class TestOrthoFunc(unittest.TestCase):
         # format: .jp2
         fn, test_args, succeeded, suffix, ext = (
             "QB02_20120827132242_10100100101AD000_12AUG27132242-M1BS-500122876080_01_P006.ntf",
-            "-r 10 --epsg 3413 --stretch rd --resample near --format JP2OpenJPEG --outtype UInt16 --gtiff-compression lzw",
+            "-r 10 --epsg 3413 --stretch rd --resample near --format JP2OpenJPEG --outtype UInt16",
             True,
             "u16rd3413",
             "jp2",
@@ -216,7 +217,7 @@ class TestOrthoFunc(unittest.TestCase):
         # format: COG (.tif)
         fn, test_args, succeeded, suffix, ext = (
             "QB02_20120827132242_10100100101AD000_12AUG27132242-M1BS-500122876080_01_P006.ntf",
-            "-r 10 --epsg 3413 --stretch rf --resample near --format COG --outtype Byte --gtiff-compression lzw",
+            "-r 10 --epsg 3413 --stretch rf --format COG --outtype Byte",
             True,
             "u08rf3413",
             "tif",
@@ -283,6 +284,33 @@ class TestOrthoFunc(unittest.TestCase):
             "tif",
         )
         self.check_output_image(fn, test_args, succeeded, suffix, ext)
+
+    def test_input_parameters_14(self):
+        # SWIR image
+        # epsg: 3413
+        # stretch: auto
+        fn, test_args, succeeded, suffix, ext = (
+            "WV03_20150712212305_104A01000E7C1F00_15JUL12212305-A1BS-500802261010_01_P001.ntf",
+            "-r 10 --epsg 3413 --stretch au --format GTiff --outtype Byte",
+            True,
+            "u08rf3413",
+            "tif",
+        )
+        self.check_output_image(fn, test_args, succeeded, suffix, ext)
+
+    def test_input_parameters_15(self):
+        # 6 band image gracefully handles jpeg compression option incompatibility
+        # epsg: auto
+        # stretch: ns
+        # outtype: Byte
+        fn, test_args, succeeded, suffix, ext = (
+            "WV03_20190114103353_104C0100462B2500_19JAN14103353-C1BA-502817502010_01_P001.ntf",
+            "-r 10 --epsg auto --stretch ns --format GTiff --outtype Byte --gtiff-compression jpeg95",
+            False,
+            "u08ns3031",
+            "tif",
+        )
+        self.check_output_image(fn, test_args, succeeded, suffix, ext, msg="JPEG compression is incompatible with more than 4 output bands")
 
     def tearDown(self):
         shutil.rmtree(self.dstdir)
