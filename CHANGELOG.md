@@ -1,6 +1,13 @@
 History
 =======
 
+2.3.3 (2026-12-14)
+------------------
+* Pass in minimum sun elevation parameter from args to image scoring
+* Pansharpen Bugfixes
+* Support Legion 2-6
+* Robust band handling
+
 2.3.2 (2026-11-10)
 ------------------
 * Add file identifiers to ortho_functions logging
