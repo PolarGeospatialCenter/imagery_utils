@@ -632,8 +632,8 @@ class ImageInfo:
                 score = -1
             
             #### Handle ridiculously low sun el values, these images will result is spurious TOA values
-            if self.sunel < 2:
-                logger.debug("Sun elevation too low (<2 degrees): %s --> %f", self.srcfp, self.sunel)
+            if self.sunel < params.min_sunel:
+                logger.info("Sun elevation too low (min: %f): %s --> %f", params.min_sunel, self.srcfp, self.sunel)
                 score = -1
                         
             if not score == -1:
@@ -895,6 +895,9 @@ def getMosaicParameters(iinfo, options):
         params.max_cc = options.max_cc
     else:
         params.max_cc = 0.5
+
+    if options.min_sunel is not None:
+        params.min_sunel = options.min_sunel
     
     params.force_pan_to_multi = True if params.bands > 1 and options.force_pan_to_multi else False # determine if force pan to multi is applicable and true
 
