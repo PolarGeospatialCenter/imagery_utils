@@ -1,4 +1,4 @@
-import unittest
+import pytest
 import os
 import sys
 import shutil
@@ -12,9 +12,9 @@ testdata_dir = os.path.join(__test_dir__, 'testdata')
 
 from lib import utils
 
-class TestUtils(unittest.TestCase):
+class TestUtils:
 
-    def setUp(self):
+    def setup_method(self):
         self.output = os.path.join(__test_dir__, 'tmp_output')
         if not os.path.isdir(self.output):
             os.makedirs(self.output)
@@ -75,38 +75,38 @@ class TestUtils(unittest.TestCase):
     def test_spatial_ref(self):
         sref_np = utils.SpatialRef(self.epsg_npole)
         sref_sp = utils.SpatialRef(self.epsg_spole)
-        with self.assertRaises(RuntimeError) as cm:
+        with pytest.raises(RuntimeError):
             utils.SpatialRef(self.epsg_bad_1)  # breaks for not being an integer
-        with self.assertRaises(RuntimeError) as cm:
+        with pytest.raises(RuntimeError):
             utils.SpatialRef(self.epsg_bad_2)  # break for invalid EPSG code
 
-        self.assertTrue(isinstance(sref_np.srs, osgeo.osr.SpatialReference))
-        self.assertTrue(isinstance(sref_sp.srs, osgeo.osr.SpatialReference))
+        assert isinstance(sref_np.srs, osgeo.osr.SpatialReference)
+        assert isinstance(sref_sp.srs, osgeo.osr.SpatialReference)
 
-        self.assertTrue(sref_np.proj4, '+proj=stere +lat_0=90 +lat_ts=70 +lon_0=-45 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs ')
-        self.assertTrue(sref_sp.proj4, '+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs ')
+        assert sref_np.proj4, '+proj=stere +lat_0=90 +lat_ts=70 +lon_0=-45 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs '
+        assert sref_sp.proj4, '+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs '
 
-        self.assertTrue(sref_np.epsg, 3413)
-        self.assertTrue(sref_sp.epsg, 3031)
+        assert sref_np.epsg, 3413
+        assert sref_sp.epsg, 3031
 
     def test_get_bit_depth(self):
-        self.assertEqual(utils.get_bit_depth("Byte"), "u08")
-        self.assertEqual(utils.get_bit_depth("UInt16"), "u16")
-        self.assertEqual(utils.get_bit_depth("Float32"), "f32")
-        self.assertEqual(utils.get_bit_depth("Uint16"), None)  # function logs error, and returns None
+        assert utils.get_bit_depth("Byte") == "u08"
+        assert utils.get_bit_depth("UInt16") == "u16"
+        assert utils.get_bit_depth("Float32") == "f32"
+        assert utils.get_bit_depth("Uint16") is None  # function logs error, and returns None
 
     def test_get_sensor(self):
         vendor, sat, _, _, _, _ = utils.get_sensor(self.srcdir_ge)
-        self.assertEqual(vendor.value, 'GeoEye')
-        self.assertEqual(sat, 'GE01')
+        assert vendor.value == 'GeoEye'
+        assert sat == 'GE01'
 
         vendor, sat, _, _, _, _ = utils.get_sensor(self.srcdir_ik)
-        self.assertEqual(vendor.value, 'GeoEye')
-        self.assertEqual(sat, 'IK01')
+        assert vendor.value == 'GeoEye'
+        assert sat == 'IK01'
 
         vendor, sat, _, _, _, _ = utils.get_sensor(self.srcdir_dg)
-        self.assertEqual(vendor.value, 'DigitalGlobe')
-        self.assertEqual(sat, 'WV01')
+        assert vendor.value == 'DigitalGlobe'
+        assert sat == 'WV01'
 
     def test_find_images(self):
         # without text file
@@ -114,14 +114,14 @@ class TestUtils(unittest.TestCase):
         # if windows, convert slashes so lists are comparable
         if platform.system() == "Windows":
             image_list = [il.replace("/", "\\") for il in image_list]
-        self.assertEqual(sorted(image_list), sorted(self.imglist))
+        assert sorted(image_list) == sorted(self.imglist)
 
         # with text file
         image_list = utils.find_images(self.txtfile, True, '.tif')
         # if windows, convert slashes so lists are comparable
         if platform.system() == "Windows":
             image_list = [il.replace("/", "\\") for il in image_list]
-        self.assertEqual(sorted(image_list), sorted(self.imglist))
+        assert sorted(image_list) == sorted(self.imglist)
 
     def test_find_images_with_exclude_list(self):
         # without text files
@@ -129,56 +129,33 @@ class TestUtils(unittest.TestCase):
         # if windows, convert slashes so lists are comparable
         if platform.system() == "Windows":
             image_list = [il.replace("/", "\\") for il in image_list]
-        self.assertEqual(sorted(image_list), sorted([x for x in self.imglist if x != self.excllist[0]]))
+        assert sorted(image_list) == sorted([x for x in self.imglist if x != self.excllist[0]])
 
         # with text files
         image_list = utils.find_images_with_exclude_list(self.txtfile, True, '.tif', self.exclfile)
         # if windows, convert slashes so lists are comparable
         if platform.system() == "Windows":
             image_list = [il.replace("/", "\\") for il in image_list]
-        self.assertEqual(sorted(image_list), sorted([x for x in self.imglist if x != self.excllist[0]]))
+        assert sorted(image_list) == sorted([x for x in self.imglist if x != self.excllist[0]])
 
     def test_delete_temp_files(self):
         utils.delete_temp_files(self.dummyfns)
-        self.assertFalse(os.path.isfile(self.dummyfns[0]))
-        self.assertFalse(os.path.isfile(self.dummyfns[1]))
-        self.assertFalse(os.path.isfile(self.dummyfns[2]))
-
-    '''
-    NOTE: not testing get_source_names(); should add test gdb later
-    '''
+        assert not os.path.isfile(self.dummyfns[0])
+        assert not os.path.isfile(self.dummyfns[1])
+        assert not os.path.isfile(self.dummyfns[2])
 
     def test_does_cross_180(self):
-        self.assertFalse(utils.doesCross180(ogr.CreateGeometryFromWkt(self.poly_no180)))
-        self.assertTrue(utils.doesCross180(ogr.CreateGeometryFromWkt(self.poly_yes180)))
+        assert not utils.doesCross180(ogr.CreateGeometryFromWkt(self.poly_no180))
+        assert utils.doesCross180(ogr.CreateGeometryFromWkt(self.poly_yes180))
 
     def test_get_wrapped_geometry(self):
-        self.assertTrue(isinstance(utils.getWrappedGeometry(ogr.CreateGeometryFromWkt(self.poly_yes180)),
-                                   osgeo.ogr.Geometry))
+        assert isinstance(utils.getWrappedGeometry(ogr.CreateGeometryFromWkt(self.poly_yes180)),
+                          osgeo.ogr.Geometry)
 
-        '''
-        Cannot test for calc_y_intersection_with_180 ZeroDivisionError; code before it prevents this from happening
-        '''
-
-    def tearDown(self):
+    def teardown_method(self):
         if os.path.isdir(self.dummydir):
             shutil.rmtree(self.dummydir)
         if os.path.isfile(self.txtfile):
             os.remove(self.txtfile)
         if os.path.isfile(self.exclfile):
             os.remove(self.exclfile)
-
-
-if __name__ == '__main__':
-
-    test_cases = [
-        TestUtils
-    ]
-
-    suites = []
-    for test_case in test_cases:
-        suite = unittest.TestLoader().loadTestsFromTestCase(test_case)
-        suites.append(suite)
-
-    alltests = unittest.TestSuite(suites)
-    unittest.TextTestRunner(verbosity=2).run(alltests)

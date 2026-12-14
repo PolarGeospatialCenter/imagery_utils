@@ -13,6 +13,7 @@ from osgeo import gdal
 
 from lib import ortho_functions, taskhandler, utils
 from lib import VERSION
+from lib.utils import Vendor, ImageType
 
 #### Create Loggers
 logger = logging.getLogger("logger")
@@ -298,21 +299,32 @@ def calc_ndvi(srcfp, dstfp, args):
         shutil.copy2(srcfp, srcfp_local)
 
     ## open image and get band numbers
-    ds = gdal.Open(srcfp_local)
-    if ds:
-        bands = ds.RasterCount
-        if bands == 8:
-            red_band_num = 5
-            nir_band_num = 7
-        elif bands == 4:
-            red_band_num = 3
-            nir_band_num = 4
-        else:
-            logger.error("Cannot calculate NDVI from a %i band image: %s", bands, srcfp_local)
-            clean_up([srcfp_local])
-            return 1
+    vendor, sat, prod_code, band_name, tile, regex = utils.get_sensor(srcfn)
+    if vendor == Vendor.DG:
+        image_type = ortho_functions.IMAGE_TYPE_DICT[prod_code[0]]
+    elif vendor == Vendor.GE:
+        image_type = ortho_functions.IMAGE_TYPE_DICT[band_name]
     else:
+        logger.error(f"Vendor or sensor not recognized: {vendor} {sat} - {os.path.basename(srcfp)}")
+        clean_up([srcfp_local])
+        return 1
+
+    if image_type not in [ImageType.MULTI, ImageType.PANSH]:
+        logger.error(f"Cannot get red and nir bands from a {image_type.name} image")
+        clean_up([srcfp_local])
+        return 1
+
+    ds = gdal.Open(srcfp_local)
+    if not ds:
         logger.error("Cannot open target image: %s", srcfp_local)
+        clean_up([srcfp_local])
+        return 1
+
+    bands = ds.RasterCount
+    try:
+        _, _, red_band_num, nir_band_num = utils.get_bgrn_bands(sat, bands)
+    except RuntimeError as e:
+        logger.error(e)
         clean_up([srcfp_local])
         return 1
 

@@ -1,5 +1,6 @@
 import platform
-import unittest, os, sys
+import os, sys
+import pytest
 from osgeo import gdal, ogr
 from collections import namedtuple
 
@@ -13,14 +14,15 @@ from lib import VERSION
 Band_data_range = namedtuple('Band_data_range', ['factor_min', 'factor_max', 'offset_min', 'offset_max'])
 
 
-class TestReadMetadata(unittest.TestCase):
+class TestReadMetadata:
     
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.stretch = 'rf'
         self.rd_stretch = 'rd'
         self.srcdir = os.path.join(testdata_dir, 'metadata_files')
     
-    # @unittest.skip("skipping")
+    # @pytest.mark.skip(reason="skipping")
     def test_parse_DG_md_files(self):
         
         dg_files = (
@@ -145,29 +147,30 @@ def stretch_params_method(test_obj, file_list, stretch, valid_data_range, test_b
                     calib_dict = calib_function(metad, stretch)
             except utils.InvalidMetadataError as e:
                 pass
-        test_obj.assertEqual(bool(metad), is_readable)
-        test_obj.assertEqual(bool(calib_dict), is_usable)
+        assert bool(metad) == is_readable
+        assert bool(calib_dict) == is_usable
         if calib_dict:
             if test_bands:
                 # For DG, exactly one of the listed bands should be present
                 t = [b for b in test_bands if b in calib_dict]
-                test_obj.assertEqual(len(t), 1)
+                assert len(t) == 1
             # Check band values are not equal
             all_band_factors = [f for f, b in calib_dict.values()]
-            test_obj.assertEqual(len(all_band_factors), len(set(all_band_factors)))
+            assert len(all_band_factors) == len(set(all_band_factors))
             # Check stretch values are within reasonable limits
             bdr_dict = valid_data_range[stretch]
             for band, bdr in bdr_dict.items():
                 if band in calib_dict:
-                    test_obj.assertGreaterEqual(calib_dict[band][0], bdr.factor_min)
-                    test_obj.assertLessEqual(calib_dict[band][0], bdr.factor_max)
-                    test_obj.assertGreaterEqual(calib_dict[band][1], bdr.offset_min)
-                    test_obj.assertLessEqual(calib_dict[band][1], bdr.offset_max)
+                    assert calib_dict[band][0] >= bdr.factor_min
+                    assert calib_dict[band][0] <= bdr.factor_max
+                    assert calib_dict[band][1] >= bdr.offset_min
+                    assert calib_dict[band][1] <= bdr.offset_max
 
 
-class TestWriteMetadata(unittest.TestCase):
+class TestWriteMetadata:
 
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.epsg = '4326'
         self.stretch = 'rf'
         self.srcfn = 'WV03_20140919212947_104001000227BF00_14SEP19212947-M1BS-500191821040_01_P002.ntf'
@@ -190,6 +193,9 @@ class TestWriteMetadata(unittest.TestCase):
         ]
         if not os.path.isdir(self.dstdir):
             os.makedirs(self.dstdir)
+        yield
+        if os.path.isfile(self.mf):
+            os.remove(self.mf)
 
     def test_write_DG_md_file(self):
         test_args = ProcessArgs(self.epsg, self.stretch)
@@ -200,14 +206,10 @@ class TestWriteMetadata(unittest.TestCase):
         contents = f.read()
         f.close()
         for test_line in self.test_lines:
-            self.assertTrue(test_line in contents)
-    
-    def tearDown(self):
-        if os.path.isfile(self.mf):
-            os.remove(self.mf)
+            assert test_line in contents
 
 
-class TestCollectFiles(unittest.TestCase):
+class TestCollectFiles:
 
     def test_gather_metadata_file(self):
 
@@ -232,15 +234,16 @@ class TestCollectFiles(unittest.TestCase):
                         epsg))
                     test_args = ProcessArgs(epsg, stretch)
                     info = ortho_functions.ImageInfo(srcfp, dstfp, dstdir, test_args)
-                    self.assertIsNotNone(info.metapath)
+                    assert info.metapath is not None
 
                     if info.metapath and os.path.basename(info.metapath) in rm_files:
                         os.remove(info.metapath)
 
 
-class TestDEMOverlap(unittest.TestCase):
+class TestDEMOverlap:
     
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.dem = os.path.join(os.path.join(testdata_dir, 'dem', 'grimp_200m.tif')) # dem for greenland
         self.srs = utils.SpatialRef(4326)
     
@@ -256,12 +259,13 @@ class TestDEMOverlap(unittest.TestCase):
         
         for wkt, result in image_geom_wkts:
             test_result = ortho_functions.overlap_check(wkt, self.srs, self.dem)
-            self.assertEqual(test_result, result)
+            assert test_result == result
 
 
-class TestAutoDEMOverlap(unittest.TestCase):
+class TestAutoDEMOverlap:
 
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.gpkg = os.path.join(os.path.join(testdata_dir, 'auto_dem', 'dems_list.gpkg'))
         self.srs = utils.SpatialRef(4326)
 
@@ -307,7 +311,7 @@ class TestAutoDEMOverlap(unittest.TestCase):
             if result is not None and platform.system() == 'Windows':
                 result = windows_paths[result]
             print(wkt, test_result, result)
-            self.assertEqual(test_result, result)
+            assert test_result == result
 
     def test_auto_dem_invalid_gpkgs(self):
         image_geom_wkt = 'POLYGON ((-52.23 70.843333, -51.735 70.844444, -51.736667 70.760556, -52.23 70.759722, -52.23 70.843333))'
@@ -319,11 +323,11 @@ class TestAutoDEMOverlap(unittest.TestCase):
 
         for gpkg in gpkgs:
             assert(os.path.isfile(gpkg))
-            with self.assertRaises(RuntimeError):
+            with pytest.raises(RuntimeError):
                 ortho_functions.check_image_auto_dem(image_geom_wkt, self.srs, gpkg)
 
 
-class TestTargetExtent(unittest.TestCase):
+class TestTargetExtent:
         
     def test_target_extent(self):
         epsg = '32629'
@@ -337,11 +341,11 @@ class TestTargetExtent(unittest.TestCase):
         info = ortho_functions.ImageInfo(srcfp, dstdir, dstdir, test_args)
         rc = info.get_image_stats(test_args)
         rc = info.set_extent_geom(target_extent_geom)
-        self.assertEqual(info.extent,
-                     '-te 805772.000000000000 2487233.000000000000 811661.000000000000 2505832.000000000000 ')
+        assert info.extent == (
+            '-te 805772.000000000000 2487233.000000000000 811661.000000000000 2505832.000000000000 ')
 
 
-class TestAutoStretchAndEpsg(unittest.TestCase):
+class TestAutoStretchAndEpsg:
 
     def test_auto_stretch_and_epsg(self):
         test_files = (
@@ -361,12 +365,13 @@ class TestAutoStretchAndEpsg(unittest.TestCase):
             dstdir = os.path.join(__test_dir__, 'tmp_output')
             test_args = ProcessArgs(in_epsg, in_stretch)
             info = ortho_functions.ImageInfo(srcfp, dstdir, dstdir, test_args)
-            self.assertEqual(info.stretch, out_stretch)
-            self.assertEqual(info.epsg, out_epsg)
+            assert info.stretch == out_stretch
+            assert info.epsg == out_epsg
 
 
-class TestCalcEarthSunDist(unittest.TestCase):
-    def setUp(self):
+class TestCalcEarthSunDist:
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.year = 2010
         self.month = 10
         self.day = 20
@@ -376,10 +381,11 @@ class TestCalcEarthSunDist(unittest.TestCase):
 
     def test_calc_esd(self):
         esd = ortho_functions.calc_earth_sun_dist(self)
-        self.assertEqual(esd, 0.9957508611980816)
+        assert esd == 0.9957508611980816
 
-class TestNegativeSunElev(unittest.TestCase):
-    def setUp(self):
+class TestNegativeSunElev:
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.srcfp = os.path.join(testdata_dir, 'ortho', 'negative_sun_elev', 'WV01_20170202140121_102001005F203900_17FEB02140121-P1BS-509992218030_01_P001.ntf')
         self.dstdir = os.path.join(__test_dir__, 'tmp_output')
         if not os.path.isdir(self.dstdir):
@@ -388,7 +394,7 @@ class TestNegativeSunElev(unittest.TestCase):
     def test_raises_error(self):
         test_args = ProcessArgs(3857, 'au')
         info = ortho_functions.ImageInfo(self.srcfp, self.dstdir, self.dstdir, test_args)
-        with self.assertRaises(utils.InvalidSunElevation):
+        with pytest.raises(utils.InvalidSunElevation):
             ortho_functions.get_calibration_factors(info)
 
     def test_no_stretch(self):
@@ -396,8 +402,9 @@ class TestNegativeSunElev(unittest.TestCase):
         info = ortho_functions.ImageInfo(self.srcfp, self.dstdir, self.dstdir, test_args)
         ortho_functions.get_calibration_factors(info)
 
-class TestRPCHeight(unittest.TestCase):
-    def setUp(self):
+class TestRPCHeight:
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.epsg = 4326  # also test epsg as an integer
         self.stretch = 'rf'
         self.srcdir = os.path.join(testdata_dir, 'ortho')
@@ -417,7 +424,7 @@ class TestRPCHeight(unittest.TestCase):
             srcfp = os.path.join(self.srcdir, srcfn)
             info = ortho_functions.ImageInfo(srcfp, self.dstdir, self.dstdir, self.test_args)
             h = ortho_functions.get_rpc_height(info)
-            self.assertEqual(h, test_h)
+            assert h == test_h
 
 
 class ProcessArgs(object):
@@ -437,26 +444,3 @@ class ProcessArgs(object):
         self.tap = False
         self.wd = None
         self.epsg_utm_nad83 = False
-
-
-if __name__ == '__main__':
-
-    test_cases = [
-        TestReadMetadata,
-        TestWriteMetadata,
-        TestCollectFiles,
-        TestDEMOverlap,
-        TestAutoDEMOverlap,
-        TestTargetExtent,
-        TestAutoStretchAndEpsg,
-        TestRPCHeight,
-        TestCalcEarthSunDist,
-    ]
-    
-    suites = []
-    for test_case in test_cases:
-        suite = unittest.TestLoader().loadTestsFromTestCase(test_case)
-        suites.append(suite)
-    
-    alltests = unittest.TestSuite(suites)
-    unittest.TextTestRunner(verbosity=2).run(alltests)

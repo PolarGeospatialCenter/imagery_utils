@@ -201,6 +201,31 @@ def get_sensor(srcfn):
     return vendor, sat, prod_code, band, tile, regex
 
 
+def get_bgrn_bands(sat, bands):
+    BGRN_8BAND_MAP = {
+        'WV02': [2, 3, 5, 7],
+        'WV03': [2, 3, 5, 7],
+        'LG01': [2, 3, 5, 8],
+        'LG02': [2, 3, 5, 8],
+        'LG03': [2, 3, 5, 8],
+        'LG04': [2, 3, 5, 8],
+        'LG05': [2, 3, 5, 8],
+        'LG06': [2, 3, 5, 8],
+    }
+
+    if bands == 8:
+        try:
+            bgrn_map = BGRN_8BAND_MAP[sat]
+        except KeyError:
+            raise RuntimeError(f"Cannot retrieve bgrn bands from {sat} image with {bands} bands")
+        else:
+            return bgrn_map
+    elif bands == 4:
+        return [1,2,3,4]
+    else:
+        raise RuntimeError(f"Cannot retrieve bgrn bands from {sat} image with {bands} bands")
+
+
 def find_images(inpath, is_filelist, target_exts):
 
     image_list = []

@@ -1,20 +1,24 @@
 import shutil
 from osgeo import gdal, gdalconst
-import unittest, os, subprocess
+import os, subprocess
+import pytest
 
 __test_dir__ = os.path.dirname(os.path.abspath(__file__))
 __app_dir__ = os.path.dirname(__test_dir__)
 testdata_dir = os.path.join(__test_dir__, 'testdata')
 
 
-class TestMosaicFunc(unittest.TestCase):
+class TestMosaicFunc:
     
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.srcdir = os.path.join(os.path.join(testdata_dir, 'mosaic', 'ortho'))
         self.scriptpath = os.path.join(__app_dir__, "pgc_mosaic.py")
         self.dstdir = os.path.join(__test_dir__, 'tmp_output')
         shutil.rmtree(self.dstdir, ignore_errors=True)
         os.makedirs(self.dstdir, exist_ok=True)
+        yield
+        shutil.rmtree(self.dstdir)
 
     def test_pan_mosaic(self):
         # extent = -820000.0, -800000.0, -2420000.0, -2400000.0
@@ -33,13 +37,13 @@ class TestMosaicFunc(unittest.TestCase):
         # print(so)
         # print(se)
         
-        self.assertTrue(os.path.isfile(mosaicname + '_1_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_1_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_cutlines.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_components.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_tiles.shp'))
+        assert os.path.isfile(mosaicname + '_1_1.tif')
+        assert os.path.isfile(mosaicname + '_1_2.tif')
+        assert os.path.isfile(mosaicname + '_2_1.tif')
+        assert os.path.isfile(mosaicname + '_2_2.tif')
+        assert os.path.isfile(mosaicname + '_cutlines.shp')
+        assert os.path.isfile(mosaicname + '_components.shp')
+        assert os.path.isfile(mosaicname + '_tiles.shp')
         
         ## test if intersects files have correct number of files
         intersects_files = {
@@ -52,7 +56,7 @@ class TestMosaicFunc(unittest.TestCase):
         for f, cnt in intersects_files.items():
             fh = open(f)
             lines = fh.readlines()
-            self.assertEqual(len(lines), cnt)
+            assert len(lines) == cnt
 
     def test_bgrn_mosaic_with_stats(self):
         # extent = -3260000, -3240000, 520000, 540000
@@ -71,13 +75,13 @@ class TestMosaicFunc(unittest.TestCase):
         # print(so)
         # print(se)
         
-        self.assertTrue(os.path.isfile(mosaicname + '_1_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_1_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_cutlines.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_components.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_tiles.shp'))
+        assert os.path.isfile(mosaicname + '_1_1.tif')
+        assert os.path.isfile(mosaicname + '_1_2.tif')
+        assert os.path.isfile(mosaicname + '_2_1.tif')
+        assert os.path.isfile(mosaicname + '_2_2.tif')
+        assert os.path.isfile(mosaicname + '_cutlines.shp')
+        assert os.path.isfile(mosaicname + '_components.shp')
+        assert os.path.isfile(mosaicname + '_tiles.shp')
 
     def test_ndvi_pansh_mosaic(self):
         # extent = -3260000, -3240000, 520000, 540000
@@ -97,13 +101,13 @@ class TestMosaicFunc(unittest.TestCase):
         # print(so)
         # print(se)
         
-        self.assertTrue(os.path.isfile(mosaicname + '_1_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_1_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_cutlines.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_components.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_tiles.shp'))
+        assert os.path.isfile(mosaicname + '_1_1.tif')
+        assert os.path.isfile(mosaicname + '_1_2.tif')
+        assert os.path.isfile(mosaicname + '_2_1.tif')
+        assert os.path.isfile(mosaicname + '_2_2.tif')
+        assert os.path.isfile(mosaicname + '_cutlines.shp')
+        assert os.path.isfile(mosaicname + '_components.shp')
+        assert os.path.isfile(mosaicname + '_tiles.shp')
 
     def test_ndvi_pansh_mosaic_with_stats(self):
         # extent = -3260000, -3240000, 520000, 540000
@@ -123,13 +127,13 @@ class TestMosaicFunc(unittest.TestCase):
         # print(so)
         # print(se)
         
-        self.assertTrue(os.path.isfile(mosaicname + '_1_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_1_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_cutlines.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_components.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_tiles.shp'))
+        assert os.path.isfile(mosaicname + '_1_1.tif')
+        assert os.path.isfile(mosaicname + '_1_2.tif')
+        assert os.path.isfile(mosaicname + '_2_1.tif')
+        assert os.path.isfile(mosaicname + '_2_2.tif')
+        assert os.path.isfile(mosaicname + '_cutlines.shp')
+        assert os.path.isfile(mosaicname + '_components.shp')
+        assert os.path.isfile(mosaicname + '_tiles.shp')
 
     def test_bgrn_cog_mosaic(self):
         # extent = -3260000, -3240000, 520000, 540000
@@ -149,16 +153,16 @@ class TestMosaicFunc(unittest.TestCase):
         # print(so)
         # print(se)
 
-        self.assertTrue(os.path.isfile(mosaicname + '_1_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_1_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_1.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_2_2.tif'))
-        self.assertTrue(os.path.isfile(mosaicname + '_cutlines.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_components.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_tiles.shp'))
+        assert os.path.isfile(mosaicname + '_1_1.tif')
+        assert os.path.isfile(mosaicname + '_1_2.tif')
+        assert os.path.isfile(mosaicname + '_2_1.tif')
+        assert os.path.isfile(mosaicname + '_2_2.tif')
+        assert os.path.isfile(mosaicname + '_cutlines.shp')
+        assert os.path.isfile(mosaicname + '_components.shp')
+        assert os.path.isfile(mosaicname + '_tiles.shp')
 
         with gdal.Open(os.path.join(mosaicname + '_1_1.tif'), gdalconst.GA_ReadOnly) as ds:
-            self.assertIn('LAYOUT=COG', ds.GetMetadata_List('IMAGE_STRUCTURE'))
+            assert 'LAYOUT=COG' in ds.GetMetadata_List('IMAGE_STRUCTURE')
 
     def test_rgb_pansh_mosaic_with_nodata255(self):
         srcdir = os.path.join(os.path.join(testdata_dir, 'mosaic', 'pansharpen'))
@@ -175,36 +179,17 @@ class TestMosaicFunc(unittest.TestCase):
         print(so)
         print(se)
 
-        self.assertTrue(os.path.isfile(mosaicname + '_1_1.tif'))
-        self.assertFalse(os.path.isfile(mosaicname + "_1_2.tif"))
-        self.assertTrue(os.path.isfile(mosaicname + '_cutlines.shp'))
-        self.assertTrue(os.path.isfile(mosaicname + '_tiles.shp'))
+        assert os.path.isfile(mosaicname + '_1_1.tif')
+        assert not os.path.isfile(mosaicname + "_1_2.tif")
+        assert os.path.isfile(mosaicname + '_cutlines.shp')
+        assert os.path.isfile(mosaicname + '_tiles.shp')
 
         # test data pixel statistics
         ds = gdal.Open(mosaicname + '_1_1.tif')
         ndval = ds.GetRasterBand(1).GetNoDataValue()
-        self.assertEqual(ndval, 255)
+        assert ndval == 255
         stats = ds.GetRasterBand(1).GetStatistics(0, 1)
-        self.assertEqual(stats[0], 0)
-        self.assertEqual(stats[1], 254)
-        self.assertAlmostEqual(stats[2], 154.418, 2)
-        self.assertAlmostEqual(stats[3], 58.161, 2)
-
-
-    def tearDown(self):
-        shutil.rmtree(self.dstdir)
-
-
-if __name__ == '__main__':
-
-    test_cases = [
-        TestMosaicFunc
-    ]
-    
-    suites = []
-    for test_case in test_cases:
-        suite = unittest.TestLoader().loadTestsFromTestCase(test_case)
-        suites.append(suite)
-    
-    alltests = unittest.TestSuite(suites)
-    unittest.TextTestRunner(verbosity=2).run(alltests)
+        assert stats[0] == 0
+        assert stats[1] == 254
+        assert round(abs(stats[2] - 154.418), 2) == 0
+        assert round(abs(stats[3] - 58.161), 2) == 0

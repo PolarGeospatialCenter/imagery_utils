@@ -1,16 +1,17 @@
 import shutil
-from osgeo import gdal, gdalconst
 import pyogrio
-import unittest, os, subprocess
+import os, subprocess
+import pytest
 
 __test_dir__ = os.path.dirname(os.path.abspath(__file__))
 __app_dir__ = os.path.dirname(__test_dir__)
 testdata_dir = os.path.join(__test_dir__, 'testdata')
 
 
-class TestMosaicQuery(unittest.TestCase):
+class TestMosaicQuery:
 
-    def setUp(self):
+    @pytest.fixture(autouse=True)
+    def setup(self):
         self.srcdir = os.path.join(os.path.join(testdata_dir, 'mosaic', 'query'))
         self.scriptpath = os.path.join(__app_dir__, "pgc_mosaic_query_index.py")
         self.dstdir = os.path.join(__test_dir__, 'tmp_output')
@@ -20,6 +21,8 @@ class TestMosaicQuery(unittest.TestCase):
         self.ttile = "30_23"
         if not os.path.isdir(self.dstdir):
             os.makedirs(self.dstdir)
+        yield
+        shutil.rmtree(self.dstdir)
 
     def test_default_pan_mosaic_query(self):
         # default panchromatic query
@@ -45,10 +48,10 @@ class TestMosaicQuery(unittest.TestCase):
         orig_txt = os.path.join(self.querydir, f"{queryname}_{self.ttile}_orig.txt")
         ortho_txt = os.path.join(self.querydir, f"{queryname}_{self.ttile}_ortho.txt")
 
-        self.assertTrue(os.path.isfile(imagery_shp))
-        self.assertTrue(os.path.isfile(orig_csv))
-        self.assertTrue(os.path.isfile(orig_txt))
-        self.assertTrue(os.path.isfile(ortho_txt))
+        assert os.path.isfile(imagery_shp)
+        assert os.path.isfile(orig_csv)
+        assert os.path.isfile(orig_txt)
+        assert os.path.isfile(ortho_txt)
 
         ## test if outputs have correct number of lines (showing the selected images from the query)
         query_files = {
@@ -60,16 +63,16 @@ class TestMosaicQuery(unittest.TestCase):
         for f, cnt in query_files.items():
             fh = open(f)
             lines = fh.readlines()
-            self.assertEqual(len(lines), cnt)
+            assert len(lines) == cnt
 
         ## test shp feature count
         shp_info = pyogrio.read_info(imagery_shp)
-        self.assertEqual(shp_info["features"], 95)
+        assert shp_info["features"] == 95
 
     def test_coverage_mosaic_query(self):
         # default panchromatic query
         queryname = 'test_query_layers_3'
-        args = f'--ttile {self.ttile} --build-shp --mosaic-layers 3 '
+        args = f'--ttile {self.ttile} --min-sunel 2 --build-shp --mosaic-layers 3 '
         cmd = 'python {} {} {} {} {} {}'.format(
             self.scriptpath,
             self.index,
@@ -90,10 +93,10 @@ class TestMosaicQuery(unittest.TestCase):
         orig_txt = os.path.join(self.querydir, f"{queryname}_{self.ttile}_orig.txt")
         ortho_txt = os.path.join(self.querydir, f"{queryname}_{self.ttile}_ortho.txt")
 
-        self.assertTrue(os.path.isfile(imagery_shp))
-        self.assertTrue(os.path.isfile(orig_csv))
-        self.assertTrue(os.path.isfile(orig_txt))
-        self.assertTrue(os.path.isfile(ortho_txt))
+        assert os.path.isfile(imagery_shp)
+        assert os.path.isfile(orig_csv)
+        assert os.path.isfile(orig_txt)
+        assert os.path.isfile(ortho_txt)
 
         ## test if outputs have correct number of lines (showing the selected images from the query)
         query_files = {
@@ -105,11 +108,11 @@ class TestMosaicQuery(unittest.TestCase):
         for f, cnt in query_files.items():
             fh = open(f)
             lines = fh.readlines()
-            self.assertEqual(len(lines), cnt)
+            assert len(lines) == cnt
 
         ## test shp feature count
         shp_info = pyogrio.read_info(imagery_shp)
-        self.assertEqual(shp_info["features"], 300)
+        assert shp_info["features"] == 300
 
     def test_num_images_mosaic_query(self):
         # default panchromatic query
@@ -132,8 +135,8 @@ class TestMosaicQuery(unittest.TestCase):
         imagery_shp = os.path.join(self.querydir, f"{queryname}_{self.ttile}_qa_scenes_components.shp")
         qa_scenes_txt = os.path.join(self.querydir, f"{queryname}_{self.ttile}_qa_scenes.txt")
 
-        self.assertTrue(os.path.isfile(imagery_shp))
-        self.assertTrue(os.path.isfile(qa_scenes_txt))
+        assert os.path.isfile(imagery_shp)
+        assert os.path.isfile(qa_scenes_txt)
 
         ## test if outputs have correct number of lines (showing the selected images from the query)
         query_files = {
@@ -143,26 +146,8 @@ class TestMosaicQuery(unittest.TestCase):
         for f, cnt in query_files.items():
             fh = open(f)
             lines = fh.readlines()
-            self.assertEqual(len(lines), cnt)
+            assert len(lines) == cnt
 
         ## test shp feature count
         shp_info = pyogrio.read_info(imagery_shp)
-        self.assertEqual(shp_info["features"], 400)
-
-    def tearDown(self):
-        shutil.rmtree(self.dstdir)
-
-
-if __name__ == '__main__':
-
-    test_cases = [
-        TestMosaicQuery
-    ]
-
-    suites = []
-    for test_case in test_cases:
-        suite = unittest.TestLoader().loadTestsFromTestCase(test_case)
-        suites.append(suite)
-
-    alltests = unittest.TestSuite(suites)
-    unittest.TextTestRunner(verbosity=2).run(alltests)
+        assert shp_info["features"] == 400
