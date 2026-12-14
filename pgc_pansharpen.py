@@ -25,11 +25,7 @@ logger.setLevel(logging.DEBUG)
 
 ARGDEF_SCRATCH = os.path.join(os.path.expanduser('~'), 'scratch', 'task_bundles')
 
-#TODO: build image pair class
-# compare mul and pan extent to find smaller extent and pass in to ortho_functions.process() as a parameter
-
 #### Reg Exs
-
 # WV02_12FEB061315046-P1BS-10300100106FC100.ntf
 WV02p = re.compile(r"WV02_\w+-M")
 
